@@ -7,6 +7,7 @@ let gameState = {
     currentStage: null,
     level: 1,
     gold: 500,
+    pendingGold: 0,
     health: 100,
     maxHealth: 100,
     currentWave: 1,
@@ -521,6 +522,7 @@ function startStage(stage) {
     configureMapForStage(stage);
     // 黃金保留到下一關
     gameState.gold = typeof gameState.gold === 'number' ? gameState.gold : 500;
+    gameState.pendingGold = 0;
     gameState.health = 100;
     gameState.maxHealth = 100;
     gameState.currentWave = 1;
@@ -775,6 +777,9 @@ function gameOver(won) {
     const nextStageBtn = document.getElementById('next-stage-btn');
     const finalCredit = document.getElementById('final-credit');
     if (won) {
+        const settledGold = gameState.pendingGold;
+        gameState.gold += settledGold;
+        gameState.pendingGold = 0;
         const isFinalStage = gameState.currentStage && gameState.currentStage.name === '淝水之戰';
         if (isFinalStage) {
             title.textContent = '恭喜玩家 一統三國';
@@ -801,8 +806,11 @@ function gameOver(won) {
         }
         text.innerHTML = `你的得分: <span style="color: #FFD700;">${gameState.score}</span><br>
                           擊殺數: ${gameState.killCount}<br>
+                          通關結算金幣: ${settledGold}<br>
                           金幣消耗: ${gameState.moneySpent}`;
     } else {
+        const unclaimedGold = gameState.pendingGold;
+        gameState.pendingGold = 0;
         title.textContent = '中央擂台被攻陷！';
         if (nextStageBtn) {
             nextStageBtn.style.display = 'inline-block';
@@ -815,14 +823,17 @@ function gameOver(won) {
         title.textContent = '中央擂台被攻陷！';
         text.innerHTML = `你的得分: <span style="color: #FF6B6B;">${gameState.score}</span><br>
                           波次: ${gameState.currentWave}/${gameState.totalWaves}<br>
-                          擊殺數: ${gameState.killCount}`;
+                          擊殺數: ${gameState.killCount}<br>
+                          未結算獎勵金幣: ${unclaimedGold}`;
     }
 
+    updateUI();
     modal.classList.remove('hidden');
 }
 
 function goToStageSelect() {
     document.getElementById('game-over-modal').classList.add('hidden');
+    gameState.pendingGold = 0;
     configureMapForStage(STAGES[0]);
     const stageSelector = document.querySelector('.stage-selector');
     if (stageSelector) {
@@ -898,8 +909,9 @@ function runGameLoop() {
                 }
             } else if (enemy.health <= 0) {
                 gameState.enemies.splice(i, 1);
-                gameState.gold += enemy.getReward();
-                gameState.score += enemy.getReward();
+                const reward = enemy.getReward();
+                gameState.pendingGold += reward;
+                gameState.score += reward;
                 gameState.killCount++;
                 updateSelectedTowerInfo();
                 if (document.getElementById('tab-upgrade').classList.contains('active')) {
@@ -1262,7 +1274,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const startWaveBtn = document.getElementById('start-wave-btn');
     const pauseBtn = document.getElementById('pause-btn');
     const speedBtn = document.getElementById('speed-btn');
+    const rulesModal = document.getElementById('rules-modal');
+    const rulesStartBtn = document.getElementById('rules-start-btn');
 
+    rulesStartBtn.addEventListener('click', () => {
+        rulesModal.classList.add('hidden');
+        startWaveBtn.focus();
+    });
+    rulesStartBtn.focus();
     startWaveBtn.addEventListener('click', handleStartWave);
 
     pauseBtn.addEventListener('click', () => {
